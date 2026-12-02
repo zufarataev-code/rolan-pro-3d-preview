@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rolan Pro — Smart Glass Showroom (prototype)</title>
+<meta name="description" content="Interactive 3D prototype: switchable PDLC smart film, Malibu living room. Internal preview — not the live site.">
+<meta name="robots" content="noindex, nofollow">
+<link rel="preload" as="image" href="assets/poster.jpg">
+<style>
+  /* NOTE: brand book pending. --brand is a neutral placeholder dark green, NOT an official Rolan Pro color. */
+  :root{ --brand:#1f3a2c; --ink:#16181a; --paper:rgba(250,248,244,.86); --line:rgba(22,24,26,.12); }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;overflow:hidden;background:#0d0f10;font-family:Inter,ui-sans-serif,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
+  #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  /* poster-first loading */
+  #poster{position:fixed;inset:0;background:#0d0f10 url(assets/poster.jpg) center/cover no-repeat;z-index:20;display:flex;align-items:flex-end;justify-content:center;transition:opacity .9s ease}
+  #poster.hide{opacity:0;pointer-events:none}
+  #poster .bar{margin-bottom:9vh;width:min(320px,70vw);background:rgba(250,248,244,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:14px;padding:14px 16px;font-size:13px;letter-spacing:.02em}
+  #poster .track{height:3px;background:var(--line);border-radius:3px;margin-top:10px;overflow:hidden}
+  #poster .fill{height:100%;width:0;background:var(--brand);transition:width .2s}
+  .ui{position:fixed;z-index:10;pointer-events:none}
+  .ui > *{pointer-events:auto}
+  .panel{background:var(--paper);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);border:1px solid rgba(255,255,255,.5);box-shadow:0 8px 30px rgba(0,0,0,.18);border-radius:16px}
+  /* brand */
+  #brand{top:max(16px,env(safe-area-inset-top));left:16px;padding:9px 14px;display:flex;align-items:center;gap:8px;font-weight:700;letter-spacing:.14em;font-size:12px;color:var(--brand)}
+  #brand .dot{width:8px;height:8px;border-radius:50%;background:var(--brand)}
+  #brand small{font-weight:500;letter-spacing:.04em;color:#5b5f62;font-size:11px}
+  /* top right: day/night + CTA */
+  #top{top:max(16px,env(safe-area-inset-top));right:16px;display:flex;gap:10px;align-items:center}
+  .seg{display:flex;padding:4px;gap:2px}
+  .seg button{border:0;background:transparent;font:inherit;font-size:13px;padding:8px 14px;border-radius:12px;cursor:pointer;color:#3b3f42}
+  .seg button[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.12);font-weight:600}
+  #cta{border:0;font:inherit;font-weight:600;font-size:14px;color:#fff;background:var(--brand);padding:12px 18px;border-radius:14px;cursor:pointer;box-shadow:0 6px 18px rgba(31,58,44,.35)}
+  #cta:active{transform:translateY(1px)}
+  /* bottom: wall switch + per-panel */
+  #bottom{left:50%;transform:translateX(-50%);bottom:max(18px,env(safe-area-inset-bottom));display:flex;gap:14px;align-items:flex-end}
+  #switchWrap{padding:14px 16px;display:flex;align-items:center;gap:16px}
+  /* realistic wall-plate rocker */
+  .plate{width:86px;height:124px;border-radius:12px;background:linear-gradient(160deg,#fdfcfa,#e9e6e0);box-shadow:inset 0 1px 0 #fff,0 1px 2px rgba(0,0,0,.25),0 6px 14px rgba(0,0,0,.18);display:flex;align-items:center;justify-content:center;cursor:pointer;border:0;padding:0;-webkit-tap-highlight-color:transparent}
+  .rocker{width:46px;height:88px;border-radius:7px;background:#f6f4f0;position:relative;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08);overflow:hidden;transition:background .2s}
+  .rocker::before,.rocker::after{content:"";position:absolute;left:0;right:0;height:50%;transition:all .18s ease}
+  .rocker::before{top:0;background:linear-gradient(#fff,#efede8)}
+  .rocker::after{bottom:0;background:linear-gradient(#e2dfd9,#f3f1ec);box-shadow:inset 0 6px 8px -6px rgba(0,0,0,.35)}
+  .plate[aria-checked=true] .rocker::before{background:linear-gradient(#e2dfd9,#f3f1ec);box-shadow:inset 0 -6px 8px -6px rgba(0,0,0,.35)}
+  .plate[aria-checked=true] .rocker::after{background:linear-gradient(#efede8,#fff);box-shadow:none}
+  .led{position:absolute;left:50%;top:10px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:#bdbab4;z-index:2;transition:background .2s,box-shadow .2s}
+  .plate[aria-checked=true] .led{background:#4fc37a;box-shadow:0 0 6px #4fc37a}
+  .swtxt b{display:block;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#5b5f62;font-weight:600}
+  .swtxt span{display:block;font-size:22px;font-weight:700;margin-top:2px}
+  .swtxt em{display:block;font-style:normal;font-size:12px;color:#5b5f62;margin-top:3px}
+  #panels{padding:12px 14px}
+  #panels b{display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#5b5f62;font-weight:600;margin-bottom:8px}
+  #panels .row{display:flex;gap:6px}
+  #panels button{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.55);font:inherit;font-weight:600;font-size:13px;cursor:pointer;position:relative;color:#3b3f42}
+  #panels button[aria-pressed=true]{background:linear-gradient(#ffffff,#eceae5);box-shadow:inset 0 0 0 2px rgba(31,58,44,.55)}
+  #panels button i{position:absolute;bottom:5px;left:50%;width:14px;margin-left:-7px;height:3px;border-radius:2px;background:#cfccc6}
+  #panels button[aria-pressed=true] i{background:var(--brand)}
+  #hint{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 170px);left:50%;transform:translateX(-50%);font-size:12px;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.6);opacity:.9;white-space:nowrap;transition:opacity .6s}
+  #toast{left:50%;top:84px;transform:translateX(-50%) translateY(-8px);padding:10px 14px;font-size:13px;opacity:0;transition:all .3s}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  #fps{bottom:8px;right:10px;font:11px ui-monospace,monospace;color:rgba(255,255,255,.55)}
+  @media (max-width:720px){
+    #brand small{display:none}
+    #top{left:16px;right:16px;top:calc(max(16px,env(safe-area-inset-top)) + 50px);justify-content:space-between}
+    #cta{padding:11px 14px;font-size:13px}
+    #bottom{left:12px;right:12px;transform:none;justify-content:space-between;gap:8px}
+    #switchWrap{padding:10px 12px;gap:12px}
+    .plate{width:68px;height:98px}.rocker{width:36px;height:70px}
+    .swtxt span{font-size:18px}.swtxt em{display:none}
+    #panels{padding:10px}
+    #panels button{width:36px;height:40px}
+    #hint{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 130px);font-size:11px}
+  }
+  @media (prefers-reduced-motion:reduce){ #poster{transition:none} }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="c" aria-label="3D showroom: Malibu living room with switchable smart glass"></canvas>
+
+<div id="poster"><div class="bar"><span id="ptext">Loading showroom…</span><div class="track"><div class="fill" id="pfill"></div></div></div></div>
+
+<div class="ui panel" id="brand"><span class="dot"></span>ROLAN PRO <small>Smart Glass Showroom</small></div>
+
+<div class="ui" id="top">
+  <div class="panel seg" role="group" aria-label="Time of day">
+    <button id="dayBtn" aria-pressed="true">Day</button>
+    <button id="nightBtn" aria-pressed="false">Night</button>
+  </div>
+  <button id="cta" type="button">Get instant price</button>
+</div>
+
+<div class="ui" id="hint">Drag to look around · tap a glass panel to switch it</div>
+
+<div class="ui" id="bottom">
+  <div class="panel" id="switchWrap">
+    <button class="plate" id="privacy" role="switch" aria-checked="false" aria-label="Privacy glass, all panels">
+      <div class="rocker"><span class="led"></span></div>
+    </button>
+    <div class="swtxt"><b>Privacy</b><span id="swState">OFF</span><em id="swSub">Glass is clear</em></div>
+  </div>
+  <div class="panel" id="panels" role="group" aria-label="Individual panels">
+    <b>Panels</b>
+    <div class="row" id="panelRow"></div>
+  </div>
+</div>
+
+<div class="ui panel" id="toast" role="status"></div>
+<div class="ui" id="fps"></div>
+
+<script type="module" src="main.js"></script>
+</body>
+</html>
