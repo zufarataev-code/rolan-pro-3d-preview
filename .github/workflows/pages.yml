@@ -4,7 +4,7 @@ on:
     branches: [main]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 concurrency:
@@ -12,10 +12,10 @@ concurrency:
   cancel-in-progress: true
 jobs:
   deploy:
+    runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
+      url: ${{ steps.pages.outputs.page_url || steps.branch.outputs.url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -23,11 +23,27 @@ jobs:
           python-version: "3.12"
       - run: pip install pillow
       - run: python scripts/fetch-assets.py
+      - name: Assemble published site
+        run: |
+          mkdir -p site
+          cp -a index.html main.js robots.txt README.md .nojekyll site/
+          mv assets site/assets
+      - name: Publish gh-pages branch
+        id: branch
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./site
+          force_orphan: true
+          enable_jekyll: false
       - uses: actions/configure-pages@v5
+        continue-on-error: true
         with:
           enablement: true
       - uses: actions/upload-pages-artifact@v3
+        continue-on-error: true
         with:
-          path: .
-      - id: deployment
+          path: ./site
+      - id: pages
         uses: actions/deploy-pages@v4
+        continue-on-error: true
